@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>FFmpegNet.Interop</RootNamespace>
+    <AssemblyName>FFmpegNet.Interop</AssemblyName>
+  </PropertyGroup>
+
+</Project>
