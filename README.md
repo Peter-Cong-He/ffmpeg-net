@@ -1,5 +1,10 @@
 # FFmpegNet — .NET 10 直接调用 FFmpeg 原生库
 
+[![ci](https://github.com/Peter-Cong-He/ffmpeg-net/actions/workflows/ci.yml/badge.svg)](https://github.com/Peter-Cong-He/ffmpeg-net/actions/workflows/ci.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![.NET](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
+[![platform](https://img.shields.io/badge/platform-Windows%20x64-lightgrey)](docs/FFmpeg-Net-集成说明书.md)
+
 不启动 `ffmpeg.exe`，在进程内用 P/Invoke 直接调用 `libavcodec` / `libavformat` / `libswscale` / `libswresample` / `libavfilter`：逐帧拿 YUV/PCM、精确控制时间戳、自定义 IO、可取消、可并发。
 
 - **零 NuGet 依赖**：只有 .NET 10 + FFmpeg 共享库。
@@ -15,6 +20,10 @@
 ## 快速开始
 
 ```powershell
+# 0) 克隆
+git clone https://github.com/Peter-Cong-He/ffmpeg-net.git
+cd ffmpeg-net
+
 # 1) 取共享库（官方 prebuilt，含头文件；默认解析当前可用的最新 9.x）
 ./scripts/fetch-ffmpeg.ps1
 
