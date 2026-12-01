@@ -1,0 +1,9 @@
+{
+  "profiles": {
+    "FFmpegNet.DirectoryToH264": {
+      "commandName": "Project",
+      "commandLineArgs": "D:\\演示视频\\10000.mp4 --out .\\  --width 360 --height 640",
+      "workingDirectory": "..\\.."
+    }
+  }
+}

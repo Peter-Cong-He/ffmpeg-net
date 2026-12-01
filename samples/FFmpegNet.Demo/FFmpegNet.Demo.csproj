@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>FFmpegNet.Demo</RootNamespace>
+    <AssemblyName>FFmpegNet.Demo</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FFmpegNet\FFmpegNet.csproj" />
+  </ItemGroup>
+
+</Project>

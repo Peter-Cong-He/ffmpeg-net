@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>FFmpegNet.DirectoryToH264</RootNamespace>
+    <AssemblyName>FFmpegNet.DirectoryToH264</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FFmpegNet\FFmpegNet.csproj" />
+  </ItemGroup>
+
+</Project>
