@@ -35,4 +35,4 @@ jobs:
 
       - name: Test
         shell: pwsh
-        run: ./scripts/test.ps1 -SkipBuild
+        run: ./scripts/test.ps1 -SkipBuild -Configuration Release
