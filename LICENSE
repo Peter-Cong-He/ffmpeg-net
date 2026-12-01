@@ -19,13 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Note on FFmpeg
-
-This repository contains only original .NET code. It does not distribute FFmpeg
-source code, binaries, or headers. Obtaining and using FFmpeg is the
-responsibility of the user, and FFmpeg is licensed separately (LGPL 2.1+ by
-default; builds with --enable-gpl, such as those including x264/x265, are GPL).
-See docs/FFmpeg-Net-集成说明书.md, section 16, for the compliance notes.
