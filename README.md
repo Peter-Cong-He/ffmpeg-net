@@ -15,8 +15,8 @@
 ## 快速开始
 
 ```powershell
-# 1) 取共享库（官方 prebuilt，含头文件）
-./scripts/fetch-ffmpeg.ps1 -Version 9.0
+# 1) 取共享库（官方 prebuilt，含头文件；默认解析当前可用的最新 9.x）
+./scripts/fetch-ffmpeg.ps1
 
 # 2) 编译（-m:1 是必须的，见说明书 4.2）
 ./scripts/build.ps1
@@ -83,7 +83,7 @@ Console.WriteLine(pushed);
 示例命令行：
 
 ```powershell
-$env:FFMPEG_NATIVE_DIR = "third_party\ffmpeg-9.0-win64\ffmpeg-n9.0-latest-win64-gpl-shared-9.0\bin"
+$env:FFMPEG_NATIVE_DIR = "third_party\ffmpeg-9.1-win64\ffmpeg-n9.1-latest-win64-gpl-shared-9.1\bin"
 dotnet samples\FFmpegNet.Demo\bin\Debug\net10.0\FFmpegNet.Demo.dll info
 dotnet ...\FFmpegNet.Demo.dll probe   assets\sample-720p.mp4
 dotnet ...\FFmpegNet.Demo.dll frame   assets\sample-720p.mp4 out.jpg 0.5
@@ -109,10 +109,16 @@ dotnet ...\FFmpegNet.DirectoryToH264.dll assets\sample-720p.mp4
 
 | FFmpeg | lavu | lavc | lavf | lavfi | ABI profile | 测试 |
 |--------|------|------|------|-------|-------------|------|
-| n9.0.2-dev（当日 master 构建） | 61 | 63 | 63 | 12 | `61.63` | 28/28 |
+| n9.1（当前 `latest` 构建） | 61 | 63 | 63 | 12 | `61.63` | 28/28 |
+| n9.0.2-dev（初始验证版本） | 61 | 63 | 63 | 12 | `61.63` | 28/28 |
 | 7.1.1（conda-forge） | 59 | 61 | 61 | 10 | `59.61` | 19/19 |
 
-新增版本：把该版本 `include/` 放进 `third_party/`，在 `tools/gen_abi.py` 的 `PROFILES` 里登记，`python tools/gen_abi.py`，无需改 C# 代码。
+9.0 与 9.1 共用同一张 ABI 表：同主版本内 FFmpeg 只往结构体尾部追加字段，我们用到的偏移逐字段一致，
+只有 `AVCodecContext`/`AVFormatContext` 的尾部大小各增长 8 字节（本库从不自行分配这两个结构体，因此无影响）。
+9.x 的枚举/偏移由 `tools/gen_abi.py` 从 9.1 头文件生成，9.0 与 9.1 的 DLL 都跑通了完整 28 项。
+
+新增版本：把该版本 `include/` 放进 `third_party/`，在 `tools/gen_abi.py` 的 `PROFILES` 里登记（`include` 支持多个候选目录），
+`python tools/gen_abi.py`，无需改 C# 代码。
 
 ## 目录
 

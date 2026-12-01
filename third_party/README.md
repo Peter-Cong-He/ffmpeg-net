@@ -2,7 +2,7 @@
 
 这个目录里的内容**全部被 `.gitignore` 忽略**，只保留本说明文件。原因有三：
 
-1. **体积**：FFmpeg 源码约 115 MB，9.0 共享库解压后约 216 MB，其中 `avcodec-63.dll` 单个就 116 MB，
+1. **体积**：FFmpeg 源码约 115 MB，9.x 共享库解压后约 216 MB，其中 `avcodec-63.dll` 单个就 116 MB，
    超过 GitHub 的 100 MB 单文件硬限制。
 2. **许可**：预编译包是 GPL 构建（含 x264/x265）。把它放进 MIT 仓库会让整个仓库的许可变得含混；
    由使用者自行下载更清晰。
@@ -13,8 +13,9 @@
 ```
 third_party/
 ├─ ffmpeg-src/                     FFmpeg 源码（git clone --depth 1）
-├─ ffmpeg-9.0-win64/…/include      ABI 生成用的头文件
-├─ ffmpeg-9.0-win64/…/bin          avcodec-63.dll 等运行时
+├─ ffmpeg-9.1-win64/…/include      ABI 生成用的头文件（当前版本）
+├─ ffmpeg-9.1-win64/…/bin          avcodec-63.dll 等运行时
+├─ ffmpeg-9.0-win64/               初始验证用的 9.0 构建（可选，ABI 表与 9.1 相同）
 ├─ ffmpeg-7.1.1-win64/             第二套共享库，用于验证版本自适应
 └─ downloads/                      下载的压缩包缓存（也忽略）
 ```
@@ -26,13 +27,18 @@ third_party/
 git clone --depth 1 https://github.com/FFmpeg/FFmpeg.git third_party/ffmpeg-src
 
 # 2) 预编译共享库（含头文件）；需要 Python 或可用的系统 TLS
-./scripts/fetch-ffmpeg.ps1 -Version 9.0
+#    不指定 -Version 时取当前 latest 中可用的 9.x（脚本通过 API 解析资产名）
+./scripts/fetch-ffmpeg.ps1
+# 想固定某一版：
+# ./scripts/fetch-ffmpeg.ps1 -Version 8.1
+# ./scripts/fetch-ffmpeg.ps1 -Version 9.1 -Tag autobuild-2026-11-30-12-34
 
 # 3) 生成 ABI 表（放在 src/FFmpegNet.Interop/Abi.g.cs，这个是提交的）
 python tools/gen_abi.py
 ```
 
-`tools/gen_abi.py` 里的 `PROFILES` 记录了每个版本的头文件路径；换了版本或换了目录，改那里即可。
+`tools/gen_abi.py` 里的 `PROFILES` 记录了每条 ABI 线可用的头文件目录（列表，取第一个存在的）；
+当前 `9.x` 这条线会依次尝试 `ffmpeg-9.1-win64`、`ffmpeg-9.0-win64`，`7.1` 指向 `ffmpeg-7.1.1-win64`。
 
 ## 只用预编译库、不拉源码可以吗
 

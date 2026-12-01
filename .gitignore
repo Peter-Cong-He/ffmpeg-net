@@ -41,6 +41,10 @@ third_party/downloads/
 *.yuv
 *.log
 
+# python cache (tools/*.py)
+__pycache__/
+*.pyc
+
 # OS noise
 Thumbs.db
 Desktop.ini

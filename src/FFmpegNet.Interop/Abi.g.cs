@@ -358,14 +358,14 @@ public static class Abi
             AVPacket__SizeOf = 104;
             AVCodecParameters__SizeOf = 184;
             AVCodec__SizeOf = 56;
-            AVFormatContext__SizeOf = 480;
+            AVFormatContext__SizeOf = 488;
             AVStream__SizeOf = 216;
             AVInputFormat__SizeOf = 56;
             AVOutputFormat__SizeOf = 64;
             AVFilter__SizeOf = 48;
             AVFilterInOut__SizeOf = 32;
             AVIOInterruptCB__SizeOf = 16;
-            AVCodecContext__SizeOf = 864;
+            AVCodecContext__SizeOf = 872;
             return true;
         }
         if (lavu == 59 && lavc == 61 && lavf == 61 && lavflt == 10)

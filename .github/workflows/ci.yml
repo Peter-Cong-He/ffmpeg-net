@@ -23,9 +23,11 @@ jobs:
         run: dotnet --version
 
       # The repository does not vendor FFmpeg: CI fetches the same shared build a developer would use.
+      # The version is resolved through the GitHub API because release "latest" rotates old lines out
+      # (9.0 disappeared while this project was being written), which would break a hard-coded name.
       - name: Fetch FFmpeg shared build
         shell: pwsh
-        run: ./scripts/fetch-ffmpeg.ps1 -Version 9.0
+        run: ./scripts/fetch-ffmpeg.ps1 -Version 9.1
 
       - name: Build
         shell: pwsh

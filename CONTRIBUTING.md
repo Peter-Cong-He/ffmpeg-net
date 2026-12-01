@@ -15,7 +15,7 @@
 
 ```powershell
 git clone --depth 1 https://github.com/FFmpeg/FFmpeg.git third_party/ffmpeg-src
-./scripts/fetch-ffmpeg.ps1 -Version 9.0
+./scripts/fetch-ffmpeg.ps1          # 默认取当前 latest 的 9.x 共享库（脚本通过 API 解析资产名）
 python tools/gen_abi.py
 ./scripts/build.ps1
 ./scripts/test.ps1

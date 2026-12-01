@@ -1,5 +1,5 @@
 {
-  "version": "9.0",
+  "version": "9.x",
   "libs": {
     "avutil": 61,
     "avcodec": 63,
@@ -43,7 +43,7 @@
       }
     },
     "AVCodecContext": {
-      "size": 864,
+      "size": 872,
       "align": 8,
       "fields": {
         "codec_type": 12,
@@ -175,7 +175,7 @@
       }
     },
     "AVFormatContext": {
-      "size": 480,
+      "size": 488,
       "align": 8,
       "fields": {
         "iformat": 8,

@@ -1,6 +1,6 @@
 # .NET 10 直接调用 FFmpeg 集成说明书
 
-> 适用版本：.NET 10（`net10.0`）+ FFmpeg 9.x / 8.x / 7.x 共享库（Windows x64 已验证 9.0 与 7.1.1）
+> 适用版本：.NET 10（`net10.0`）+ FFmpeg 9.x / 8.x / 7.x 共享库（Windows x64 已验证 9.1、9.0 与 7.1.1）
 > 交付物：`FFmpegNet.Interop`（原生互操作层）+ `FFmpegNet`（高层封装）+ 测试套件 + 示例程序
 
 ---
@@ -61,7 +61,7 @@
 - **完整流水线**：解封装、解码、缩放、重采样、滤镜、编码、封装、转码、批量并行转码。
 - **自定义 IO**：`Demuxer.Open(Stream)` / `Muxer.Create(Stream, format)` 通过 `avio_alloc_context` 直接读写托管流，配合 `H264StreamTranscoder` 可以把内存里的 MP4 转成 H.264 裸流写回 `MemoryStream`，全程不落临时文件。
 - **RTP 推流**：`Muxer.Create(url, format, MuxerOptions)` + `GetSdp()` 提供低层能力；`RtpPublisher` 在其上补了按 PTS 节流（`-re` 等价）、SDP、音视频双端口 / PS over RTP、写失败重连。
-- **可运行验证**：28 个测试覆盖探测/解码/时间戳/缩放/重采样/滤镜/编码/封装/转码/Stream 自定义 IO/RTP 推流/取消/释放/并发/内存，在 **FFmpeg 9.0 上 28/28 通过**（7.1.1 的 19 项基线用例在 2026-11-25 验证通过，本次新增的 Stream 与 RTP 用例未在该环境复跑）。
+- **可运行验证**：28 个测试覆盖探测/解码/时间戳/缩放/重采样/滤镜/编码/封装/转码/Stream 自定义 IO/RTP 推流/取消/释放/并发/内存，在 **FFmpeg 9.1 与 9.0 上均 28/28 通过**（7.1.1 的 19 项基线用例在 2026-11-25 验证通过，新增的 Stream 与 RTP 用例未在该环境复跑）。
 
 ---
 
@@ -101,13 +101,13 @@ ffmpeg-net/
 ├─ tools/
 │  ├─ gen_abi.py                      # 从源码头文件生成 ABI 表与枚举
 │  ├─ download_ffmpeg.py              # 用 Python TLS 栈下载（绕开损坏的 Schannel）
-│  └─ abi/abi-9.0.json, abi-7.1.json  # 生成结果，可审计
+│  └─ abi/abi-9.x.json, abi-7.1.json  # 生成结果，可审计
 ├─ scripts/                           # build.ps1 / test.ps1 / fetch-ffmpeg.ps1
 ├─ assets/                            # 测试素材（testsrc2 720p30 + sine 48k）
 ├─ docs/                              # 本文档
 └─ third_party/
    ├─ ffmpeg-src/                     # FFmpeg 源码（git clone，master）
-   ├─ ffmpeg-9.0-win64/.../           # 预编译共享库 + 头文件（libavcodec 63）
+   ├─ ffmpeg-9.1-win64/.../           # 预编译共享库 + 头文件（libavcodec 63）
    └─ ffmpeg-7.1.1-win64/             # 第二套共享库（libavcodec 61），用于验证版本自适应
 ```
 
@@ -130,8 +130,9 @@ ffmpeg-net/
 # 1) 拉取 FFmpeg 源码（浅克隆即可，约 93 MB）
 git clone --depth 1 https://github.com/FFmpeg/FFmpeg.git third_party/ffmpeg-src
 
-# 2) 获取共享库（含头文件）；没有 Python 时会退回 Invoke-WebRequest
-./scripts/fetch-ffmpeg.ps1 -Version 9.0
+# 2) 获取共享库（含头文件）；资产名由脚本通过 GitHub API 解析（release "latest" 会轮换旧版本），
+#    不指定 -Version 时取当前可用的最新 9.x
+./scripts/fetch-ffmpeg.ps1
 
 # 3) 需要新版本时重新生成 ABI 表（见第 14 章）
 python tools/gen_abi.py
@@ -181,7 +182,7 @@ FFmpegRuntime.Initialize(new FFmpegOptions
 });
 
 Console.WriteLine(FFmpegRuntime.Build);
-// n9.0.2-963-g4d831360c9-20261125 (lavu 61, lavc 63, lavf 63, lavfi 12, ABI 61.63)
+// n9.1-7-gb19b76de55-20261130 (lavu 61, lavc 63, lavf 63, lavfi 12, ABI 61.63)
 
 FFmpegRuntime.LogReceived += m => Console.WriteLine($"[{m.Level}] {m.Message}");
 ```
@@ -285,7 +286,7 @@ public static int AVFrame_width(nint p) => *(int*)((byte*)p + Abi.AVFrame__width
 public static void AVFrame_width(nint p, int value) => *(int*)((byte*)p + Abi.AVFrame__width) = value;
 ```
 
-生成结果同时落盘为 JSON（`tools/abi/abi-9.0.json`），可人工审计，也能在 code review 里看到版本差异。
+生成结果同时落盘为 JSON（`tools/abi/abi-9.x.json`），可人工审计，也能在 code review 里看到版本差异。
 
 ### 6.3 自检怎么保证偏移是对的
 
@@ -856,16 +857,21 @@ FFmpegRuntime.LogReceived += m => logger.LogDebug("[ffmpeg/{Level}] {Message}", 
 
 | FFmpeg | lavu | lavc | lavf | lavfi | ABI profile | 测试结果 |
 |--------|------|------|------|-------|-------------|----------|
+| n9.1（当前 latest 构建） | 61 | 63 | 63 | 12 | `61.63` | 28/28 |
 | n9.0.2-dev (master 2026-11-25) | 61 | 63 | 63 | 12 | `61.63` | 28/28 |
 | 7.1.1 (conda-forge) | 59 | 61 | 61 | 10 | `59.61` | 19/19（基线；新增 Stream 用例未在该环境复跑） |
+
+9.0 与 9.1 复用同一张表：两者我们读写的字段偏移逐项相同，只有 `AVCodecContext`（864→872）与
+`AVFormatContext`（480→488）的尾部各增长 8 字节。这两个结构体只由 FFmpeg 分配、本库只持有指针，
+所以尾部增长没有影响；`Abi` 里的 `*__SizeOf` 仅供诊断输出使用。
 
 ### 14.2 新增一个版本
 
 ```powershell
 # 1) 把该版本的头文件放到 third_party/ffmpeg-<ver>-win64/include
 #    （官方 shared 包自带；或从对应 tag 的源码树取）
-# 2) 在 tools/gen_abi.py 的 PROFILES 里加一项
-#    "8.1": { "include": ".../ffmpeg-8.1-win64/include",
+# 2) 在 tools/gen_abi.py 的 PROFILES 里加一项；include 是候选目录列表，取第一个存在的
+#    "8.1": { "include": [".../ffmpeg-8.1-win64/include"],
 #             "libs": { "avutil": 60, "avcodec": 62, "avformat": 62, "avfilter": 11 } }
 # 3) 重新生成
 python tools/gen_abi.py
@@ -878,7 +884,7 @@ $env:FFMPEG_NATIVE_DIR = "third_party\ffmpeg-8.1-win64\bin"
 
 ### 14.3 为什么"主版本相同就不用重生成"
 
-FFmpeg 在同一 `LIBAVCODEC_VERSION_MAJOR` 内保证 **ABI 兼容**（只会往结构体尾部追加字段），所以 9.0.1 与 9.0.2 不需要新表；跨主版本必须重新生成。
+FFmpeg 在同一 `LIBAVCODEC_VERSION_MAJOR` 内保证 **ABI 兼容**（只会往结构体尾部追加字段），所以 9.1 与 9.0 共用同一张表，不需要重新生成；跨主版本必须重新生成。判断方法：`tools/gen_abi.py --dump 9.x` 与已提交的 `tools/abi/abi-9.x.json` 对比，字段偏移一致即兼容。
 
 ### 14.4 未验证版本的行为
 
