@@ -1300,8 +1300,15 @@ dotnet build FFmpegNet.sln -c Release
 
 ```bash
 # Windows 风格脚本在 Linux 上用 pwsh 执行；-Os 不指定时会按 uname -m 自动判断
-pwsh ./scripts/fetch-ffmpeg.ps1 -Os linuxarm64 -Version 9.1
+pwsh ./scripts/fetch-ffmpeg.ps1 -Os linux-arm64      # ARM64服务器
+pwsh ./scripts/fetch-ffmpeg.ps1 -Os linux-amd64      # x86_64 服务器
+pwsh ./scripts/fetch-ffmpeg.ps1 -All                 # 三种目标一次拉齐（缺失的跳过）
+pwsh ./scripts/fetch-ffmpeg.ps1 -List                # 先看 release 里有哪些版本/目标/大小
+pwsh ./scripts/fetch-ffmpeg.ps1 -Os linux-arm64 -Variant lgpl   # LGPL 变体（不含 x264/x265）
 ```
+
+别名：`linux-amd64` = `linux-x64` = `linux64`；`linux-arm64` = `arm64` = `aarch64`。
+换版本用 `-Version 8.1`，固定到某次构建用 `-Tag autobuild-...`，只想确认要下什么用 `-DryRun`。
 
 解压后的布局是 `bin/`（ffmpeg/ffprobe 可执行）、`lib/`（`libavcodec.so.63` 等）、`include/`（头文件）。
 把 `FFMPEG_NATIVE_DIR` 指向包根目录或 `lib/` 都可以，加载器会把 `lib/` 也纳入探测。

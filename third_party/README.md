@@ -29,9 +29,15 @@ git clone --depth 1 https://github.com/FFmpeg/FFmpeg.git third_party/ffmpeg-src
 
 # 2) 预编译共享库（含头文件）；需要 Python 或可用的系统 TLS
 #    不指定 -Os 时按当前平台自动判断；不指定 -Version 时取 latest 里可用的 9.x
-./scripts/fetch-ffmpeg.ps1                          # Windows x64 -> win64
-./scripts/fetch-ffmpeg.ps1 -Os linuxarm64           # Linux ARM64 -> .tar.xz
-./scripts/fetch-ffmpeg.ps1 -Version 8.1 -Tag autobuild-2026-11-30-12-34
+./scripts/fetch-ffmpeg.ps1                  # 当前平台（Windows x64 -> win64）
+./scripts/fetch-ffmpeg.ps1 -Os win64        # Windows x64   -> .zip，产物在 bin/
+./scripts/fetch-ffmpeg.ps1 -Os linux-amd64  # Linux x86_64  -> .tar.xz，产物在 lib/
+./scripts/fetch-ffmpeg.ps1 -Os linux-arm64  # Linux ARM64   -> .tar.xz，产物在 lib/
+./scripts/fetch-ffmpeg.ps1 -All             # 三种目标一次拉齐
+./scripts/fetch-ffmpeg.ps1 -List            # 列出可用版本 / 目标 / 大小 / gpl|lgpl
+./scripts/fetch-ffmpeg.ps1 -Os linux-arm64 -Variant lgpl      # 换 LGPL 变体
+./scripts/fetch-ffmpeg.ps1 -Os linux-arm64 -DryRun           # 只解析，不下载
+./scripts/fetch-ffmpeg.ps1 -Version 8.1 -Tag autobuild-2026-11-30-12-34   # 固定构建
 
 # 3) 生成 ABI 表（放在 src/FFmpegNet.Interop/Abi.g.cs，这个是提交的）
 python tools/gen_abi.py

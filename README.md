@@ -26,13 +26,20 @@
 git clone https://github.com/Peter-Cong-He/ffmpeg-net.git
 cd ffmpeg-net
 
-# 1) 取共享库（官方 prebuilt，含头文件；默认解析当前可用的最新 9.x）
-./scripts/fetch-ffmpeg.ps1
+# 1) 取共享库（官方 prebuilt，含头文件；默认解析当前可用的最新 9.x，并按平台自动选择）
+./scripts/fetch-ffmpeg.ps1                 # 当前平台（Windows -> win64，Linux 按 uname -m 判断）
+./scripts/fetch-ffmpeg.ps1 -Os linux-amd64 # Linux x86_64   -> third_party/ffmpeg-9.1-linux64
+./scripts/fetch-ffmpeg.ps1 -Os linux-arm64 # Linux ARM64    -> third_party/ffmpeg-9.1-linuxarm64
+./scripts/fetch-ffmpeg.ps1 -All            # 三种目标一次拉齐（缺失的会跳过并告警）
+./scripts/fetch-ffmpeg.ps1 -List           # 看看当前 release 到底有哪些版本/目标/大小/GPL 或 LGPL
+./scripts/fetch-ffmpeg.ps1 -Os linux-arm64 -Variant lgpl    # 换成 LGPL 变体（不含 x264/x265）
+./scripts/fetch-ffmpeg.ps1 -Os linux-arm64 -DryRun          # 只解析并打印，不下载
+./scripts/fetch-ffmpeg.ps1 -Version 8.1 -Tag autobuild-2026-11-30-12-34  # 固定到某次构建
 
 # 2) 编译（-m:1 是必须的，见说明书 4.2）
 ./scripts/build.ps1
 
-# 3) 跑测试（28 个用例，含并发、内存、Stream 自定义 IO 与 RTP）
+# 3) 跑测试（29 个用例，含并发、内存、Stream 自定义 IO 与 RTP）
 ./scripts/test.ps1
 ```
 
@@ -136,12 +143,29 @@ dotnet ...\FFmpegNet.DirectoryToH264.dll assets\sample-720p.mp4
 | 平台 | 状态 | 说明 |
 |------|------|------|
 | Windows x64 | ✅ 完整验证 | DLL 在 `bin/`；`./scripts/fetch-ffmpeg.ps1` |
-| Linux arm64 | ⚠️ 已适配，未实机验证 | `.so` 在 `lib/`；`./scripts/fetch-ffmpeg.ps1 -Os linuxarm64` |
-| Linux x64 | ⚠️ 同上 | 加载逻辑与 arm64 相同 |
+| Linux arm64 | ⚠️ 已适配，未实机验证 | `.so` 在 `lib/`；`./scripts/fetch-ffmpeg.ps1 -Os linux-arm64` |
+| Linux x64 | ⚠️ 同上 | `.so` 在 `lib/`；`./scripts/fetch-ffmpeg.ps1 -Os linux-amd64` |
 | Alpine / musl | ❌ 未支持 | 预编译包是 glibc，需自行编译 musl 版 |
 
 Linux 上注意三点：`export LD_LIBRARY_PATH=<ffmpeg>/lib`；AArch64 上日志桥接会自动关闭（`va_list` 是结构体，
 见说明书 20.3）；发行版自带的 FFmpeg 6.x（lavc 60）不在 ABI 表内，会抛 `FFmpegUnsupportedVersionException`。
+
+## 获取 FFmpeg 依赖
+
+`third_party/` 不入库（体积 + 许可原因），依赖按需拉取：
+
+| 目标 | 命令 | 落到 | 包内布局 |
+|------|------|------|---------|
+| Windows x64 | `./scripts/fetch-ffmpeg.ps1 -Os win64` | `third_party/ffmpeg-9.1-win64` | `bin/*.dll` |
+| Linux x86_64 | `./scripts/fetch-ffmpeg.ps1 -Os linux-amd64` | `third_party/ffmpeg-9.1-linux64` | `lib/libav*.so*` |
+| Linux ARM64 | `./scripts/fetch-ffmpeg.ps1 -Os linux-arm64` | `third_party/ffmpeg-9.1-linuxarm64` | `lib/libav*.so*` |
+| 三个都要 | `./scripts/fetch-ffmpeg.ps1 -All` | 上面三个目录 | — |
+
+- **别名**：`linux-amd64` = `linux-x64` = `linux64` = `amd64`；`linux-arm64` = `arm64` = `aarch64`。
+- **版本**：`-Version 9.1`（默认）/ `8.1` / `master`；`-Tag <autobuild-...>` 可固定到某次构建。
+- **许可**：`-Variant gpl`（默认，含 x264/x265）/ `-Variant lgpl`。
+- **先看有什么**：`-List` 会打印版本 × 目标 × 大小 × 变体；`-DryRun` 只解析不下载。
+- 包名通过 GitHub API 解析，不拼死文件名——release 的 `latest` 会轮换旧版本（9.0 就是这样消失的）。
 
 新增版本：把该版本 `include/` 放进 `third_party/`，在 `tools/gen_abi.py` 的 `PROFILES` 里登记（`include` 支持多个候选目录），
 `python tools/gen_abi.py`，无需改 C# 代码。
