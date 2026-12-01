@@ -14,7 +14,8 @@
 third_party/
 ├─ ffmpeg-src/                     FFmpeg 源码（git clone --depth 1）
 ├─ ffmpeg-9.1-win64/…/include      ABI 生成用的头文件（当前版本）
-├─ ffmpeg-9.1-win64/…/bin          avcodec-63.dll 等运行时
+├─ ffmpeg-9.1-win64/…/bin          avcodec-63.dll 等运行时（Windows 布局）
+├─ ffmpeg-9.1-linuxarm64/…/lib     libavcodec.so.63 等（Linux 布局：lib/ 放共享库，bin/ 放可执行）
 ├─ ffmpeg-9.0-win64/               初始验证用的 9.0 构建（可选，ABI 表与 9.1 相同）
 ├─ ffmpeg-7.1.1-win64/             第二套共享库，用于验证版本自适应
 └─ downloads/                      下载的压缩包缓存（也忽略）
@@ -27,11 +28,10 @@ third_party/
 git clone --depth 1 https://github.com/FFmpeg/FFmpeg.git third_party/ffmpeg-src
 
 # 2) 预编译共享库（含头文件）；需要 Python 或可用的系统 TLS
-#    不指定 -Version 时取当前 latest 中可用的 9.x（脚本通过 API 解析资产名）
-./scripts/fetch-ffmpeg.ps1
-# 想固定某一版：
-# ./scripts/fetch-ffmpeg.ps1 -Version 8.1
-# ./scripts/fetch-ffmpeg.ps1 -Version 9.1 -Tag autobuild-2026-11-30-12-34
+#    不指定 -Os 时按当前平台自动判断；不指定 -Version 时取 latest 里可用的 9.x
+./scripts/fetch-ffmpeg.ps1                          # Windows x64 -> win64
+./scripts/fetch-ffmpeg.ps1 -Os linuxarm64           # Linux ARM64 -> .tar.xz
+./scripts/fetch-ffmpeg.ps1 -Version 8.1 -Tag autobuild-2026-11-30-12-34
 
 # 3) 生成 ABI 表（放在 src/FFmpegNet.Interop/Abi.g.cs，这个是提交的）
 python tools/gen_abi.py

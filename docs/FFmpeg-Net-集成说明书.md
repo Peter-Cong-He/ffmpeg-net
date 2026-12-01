@@ -25,8 +25,8 @@
 16. [许可证与合规](#16-许可证与合规)
 17. [API 速查](#17-api-速查)
 18. [在 Visual Studio 中打开工程（排错）](#18-在-visual-studio-中打开工程排错)
-18. [自定义 IO 与 H.264 裸流](#18-自定义-io-与-h264-裸流)
 19. [RTP 推流](#19-rtp-推流)
+20. [Linux / ARM64 移植与部署](#20-linux--arm64-移植与部署)
 
 ---
 
@@ -1218,3 +1218,131 @@ string? sdp = sender.VideoSdp;
 - 高层只封装 `rtp://` 目标；`rtsp://`、`srt://` 可以用低层 `Muxer.Create(url, "rtsp"/"mpegts", …)` 尝试，未做高层封装与验证
 - 输入仍受 `Demuxer` 限制：一路 best 视频 + 一路 best 音频；字幕/多轨不处理
 - 实时输入（RTSP/摄像头）本身有抖动；`Pace` 只保证不早于 PTS 发送，不补发、不重排
+
+---
+
+## 20. Linux / ARM64 移植与部署
+
+### 20.1 支持矩阵
+
+| 平台 | 状态 | 备注 |
+|------|------|------|
+| Windows x64 | ✅ 完整验证 | 29 项测试 + CI；DLL 在 `bin/` |
+| Linux arm64 (glibc) | ⚠️ 代码已适配，**未在实机跑过** | `.so` 在 `lib/`；日志桥接会自动关闭（见 20.3） |
+| Linux x64 (glibc) | ⚠️ 同上 | 与 arm64 共用同一套加载逻辑 |
+| Alpine / musl | ❌ 未验证 | 需要 musl 版 FFmpeg，预编译包是 glibc |
+
+ABI 表是**按主版本**而不是按平台选择的（`lavu 61 / lavc 63 / lavf 63 / lavfi 12`），所以 Linux 上的 FFmpeg 9.1
+复用同一张 `61.63` 表。是否真的兼容由启动自检 + 测试给出结论（见 20.4）。
+
+### 20.2 加载器在 Linux 上的行为
+
+`NativeLibraries` 已不再假设 Windows 的文件名：
+
+- **文件名解析**：`libavcodec.so.63.1.100` → 库名 `avcodec`、主版本 `63`；`libavcodec.so.63` 是同一主版本的符号链接，
+  优先选名字最短的那个；`libavcodec.so`（无主版本）作为兜底。
+- **候选目录**：显式传入的目录 → `FFMPEG_NATIVE_DIR` → 程序目录 → `runtimes/<rid>/native` → 上面每个目录下的 `lib/`
+  → `/usr/local/lib`、`/usr/lib`、`/usr/lib/<triplet>`（如 `aarch64-linux-gnu`）、`/opt/ffmpeg/lib`。
+- **依赖顺序**：`avutil → swscale → swresample → avcodec → avformat → avfilter`。
+- **失败提示**：`dlopen` 失败时异常里会给出 `ldd <path>` 的建议——Linux 上“库找不到”十有八九是**它依赖的库**
+  找不到（SONAME 解析失败），而不是 FFmpeg 本身缺失。
+
+> **SONAME 与 LD_LIBRARY_PATH**：Windows 靠“同名模块已加载”命中依赖，Linux 靠 `DT_NEEDED` 的 SONAME 在
+> `LD_LIBRARY_PATH`/RPATH 里查找。按顺序 `dlopen` 绝对路径在正常构建（带 SONAME）上可行；若你的构建没带 SONAME，
+> 或进程里已经加载了另一份同名库，就必须让 `LD_LIBRARY_PATH` 指向同一个目录。
+
+### 20.3 AArch64 的 `va_list`：日志桥接为什么会被自动关闭
+
+`av_log_set_callback` 的回调最后一个参数是 `va_list`。它的类型随 ABI 变化：
+
+| 平台 | `va_list` 的实际类型 | 能否当作指针转发 |
+|------|---------------------|------------------|
+| Windows（x64 / arm64） | `char*` | ✅ |
+| Linux x86-64 | `__va_list_tag[1]`（数组退化为指针） | ✅ |
+| **Linux AArch64** | **32 字节结构体，按值传递** | ❌ |
+
+在 Linux arm64 上把它声明成 `IntPtr` 只能传过去 8 字节，`av_log_format_line2` 会读到无效内容。因此本库在这类平台上
+**跳过 `av_log_set_callback`，保留 FFmpeg 的默认处理器**（写 stderr），并通过两个属性明示：
+
+```csharp
+FFmpegRuntime.LogBridgeEnabled      // false
+FFmpegRuntime.LogBridgeDisabledReason
+// "va_list is a struct (not a pointer) on this ABI; FFmpeg's default stderr logging is used instead"
+```
+
+想强制关掉（例如在高并发服务里避免回调开销）：`new FFmpegOptions { EnableLogBridge = false }`。
+想在 arm64 上仍然拿到结构化日志，可以给进程挂一个 stderr 管道读取器，或者接受“只调级别不接回调”的方式：
+
+```csharp
+FFmpegRuntime.SetLogLevel(LogLevel.Warning);   // 默认处理器仍会打印到 stderr
+```
+
+### 20.4 ABI 是否跨平台一致
+
+已核对：本库读写的 15 个结构体里**没有位域**（唯一带位域的 `AVIndexEntry` 只以指针出现）、**没有 `long` 字段**
+（不受 LLP64 / LP64 差异影响），指针与 `int64_t` 都是 8 字节，`AVRational` 都是 4 字节对齐。因此 GCC 与 MSVC
+生成的布局在这批字段上应当一致。但这属于“推理”，发布前请用下面两条实测确认：
+
+```bash
+# 1) 用该机器的头文件重新推导偏移，与仓库里的表逐字段比对
+python tools/gen_abi.py --dump 9.x > /tmp/abi-linux.json
+diff <(python -m json.tool /tmp/abi-linux.json) <(python -m json.tool tools/abi/abi-9.x.json)
+
+# 2) 跑测试：启动自检会分配真实 AVFrame 写宽高再读回，探针/解码用例会验证 AVFormatContext/AVStream/AVCodecParameters
+dotnet build FFmpegNet.sln -c Release
+./scripts/test.ps1 -SkipBuild -Configuration Release
+```
+
+第 2 步全绿，就等于在这台机器的 ABI 上验证通过。若第 1 步出现差异，请在 `tools/gen_abi.py` 的 `PROFILES` 里
+为该平台单独登记（必要时增加 profile 维度），不要沿用 Windows 的表。
+
+### 20.5 准备依赖
+
+```bash
+# Windows 风格脚本在 Linux 上用 pwsh 执行；-Os 不指定时会按 uname -m 自动判断
+pwsh ./scripts/fetch-ffmpeg.ps1 -Os linuxarm64 -Version 9.1
+```
+
+解压后的布局是 `bin/`（ffmpeg/ffprobe 可执行）、`lib/`（`libavcodec.so.63` 等）、`include/`（头文件）。
+把 `FFMPEG_NATIVE_DIR` 指向包根目录或 `lib/` 都可以，加载器会把 `lib/` 也纳入探测。
+
+```bash
+export LD_LIBRARY_PATH=/opt/ffmpeg/lib:$LD_LIBRARY_PATH
+```
+
+如果不想依赖环境变量，编译 FFmpeg 时加 rpath：
+
+```bash
+./configure --enable-shared --disable-static --extra-ldflags="-Wl,-rpath,'\$\$ORIGIN'"
+```
+
+### 20.6 构建与发布
+
+```bash
+dotnet publish src/FFmpegNet/FFmpegNet.csproj -c Release -r linux-arm64 --self-contained false
+```
+
+- **framework-dependent**（上面这条）体积小，服务器需装 ASP.NET/运行时；
+- **self-contained** 去掉 `--self-contained false`，但要确保 FFmpeg 仍是 arm64 构建。
+
+systemd 单元里必须显式给库路径，否则“手工能跑、服务起不来”：
+
+```ini
+[Service]
+Environment=LD_LIBRARY_PATH=/opt/ffmpeg/lib
+WorkingDirectory=/opt/ffmpegnet
+ExecStart=/opt/ffmpegnet/FFmpegNet.Demo
+```
+
+容器：基础镜像用 `debian:bookworm-slim` 这类 glibc 镜像；Alpine 需要 musl 版 FFmpeg 或 `gcompat`。
+
+### 20.7 常见错误对照
+
+| 现象 | 原因 | 处理 |
+|------|------|------|
+| `DllNotFoundException: ...libavcodec.so.63` | 目录里没有 `.so`，或只放了 Windows 的 `.dll` | `-Os linuxarm64` 重新下载；确认 `lib/` 里有 `libavcodec.so*` |
+| `Failed to load .../libavcodec.so.63`（内层提示 ldd） | 依赖库（如 `libx264.so`、`libz.so`）解析不到 | `ldd libavcodec.so.63` 看 `not found`，补齐或设置 `LD_LIBRARY_PATH` |
+| `FFmpegUnsupportedVersionException` | 用的是发行版自带的 FFmpeg（如 Ubuntu 24.04 的 6.1，lavc 60） | 换 9.x 共享库，或为该版本生成 ABI 表 |
+| 首次打日志就崩溃（旧版本） | `va_list` 被当成指针 | 本版本已自动关闭日志桥接；确认 `LogBridgeEnabled` |
+| `LogReceived` 收不到任何消息 | 日志桥接在该平台被禁用 | 读 stderr，或接受默认处理器输出 |
+| 段错误但无堆栈 | 偏移不匹配 / 混用了两个 FFmpeg 版本 | 开 `RunSelfTest`，确认 `FFmpegRuntime.Build` 与 `abi-*.json` 一致 |

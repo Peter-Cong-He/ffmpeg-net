@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using FFmpegNet.Interop;
 using FFmpegNet.Interop.Native;
 
@@ -13,6 +14,7 @@ internal static class Tests
     {
         TestHarness.Add("runtime/initializes and reports build", RuntimeInitializes);
         TestHarness.Add("runtime/error tags match av_strerror", ErrorTagsMatchNative);
+        TestHarness.Add("runtime/log bridge matches the platform va_list ABI", LogBridgeCapability);
         TestHarness.Add("probe/reads container and stream parameters", ProbeReadsStreams);
         TestHarness.Add("decode/video geometry matches stream", DecodeVideo);
         TestHarness.Add("decode/frame timestamps use the stream time base", DecodeTimestamps);
@@ -56,6 +58,25 @@ internal static class Tests
         Assert.True(build.AbiProfile.Length > 0, "ABI profile should be reported");
         Assert.True(Abi.AVCodecContext__SizeOf > 500, "AVCodecContext size should be populated, got " + Abi.AVCodecContext__SizeOf);
         Assert.True(Abi.AVFrame__width > 0 && Abi.AVFrame__data == 0, "AVFrame offsets should be populated");
+    }
+
+    private static void LogBridgeCapability()
+    {
+        // Mirrors FFmpegRuntime's rule: a va_list can be forwarded as a pointer everywhere except
+        // AArch64 Linux, where it is a 32-byte struct passed by value.
+        bool vaListIsPointer = OperatingSystem.IsWindows()
+            || !(OperatingSystem.IsLinux() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64);
+
+        Assert.Equal(vaListIsPointer, FFmpegRuntime.LogBridgeEnabled, "log bridge enabled state");
+        if (vaListIsPointer)
+        {
+            Assert.True(FFmpegRuntime.LogBridgeDisabledReason is null,
+                "reason should be null when the bridge is active, got: " + FFmpegRuntime.LogBridgeDisabledReason);
+        }
+        else
+        {
+            Assert.NotNull(FFmpegRuntime.LogBridgeDisabledReason, "a disabled bridge must explain itself");
+        }
     }
 
     private static void ErrorTagsMatchNative()

@@ -18,9 +18,11 @@ CI, where either stack is fine.
 """
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import sys
+import time
 import urllib.request
 
 API = "https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/tags/{tag}"
@@ -34,9 +36,10 @@ def _get_json(url: str) -> dict:
 
 
 def resolve(version: str, tag: str = "latest", os_name: str = "win64") -> str:
-    """Return the download URL of `ffmpeg-<version>-latest-<os>-gpl-shared[-<version>].zip`."""
+    """Return the download URL of `ffmpeg-<version>-latest-<os>-gpl-shared[-<version>].<ext>`."""
     release = _get_json(API.format(tag=tag))
-    assets = [asset for asset in release.get("assets", []) if asset["name"].endswith(".zip")]
+    suffixes = (".zip", ".tar.xz")
+    assets = [asset for asset in release.get("assets", []) if asset["name"].endswith(suffixes)]
 
     prefix = "ffmpeg-master-latest" if version == "master" else f"ffmpeg-n{version}-latest"
     for asset in assets:
@@ -55,7 +58,7 @@ def resolve(version: str, tag: str = "latest", os_name: str = "win64") -> str:
         }
     )
     print(
-        f"error: no win64 gpl-shared asset for FFmpeg '{version}' in release '{tag}'.\n"
+        f"error: no {os_name} gpl-shared asset for FFmpeg '{version}' in release '{tag}'.\n"
         f"available versions: {', '.join(available)}\n"
         f"release page: {release.get('html_url', '')}",
         file=sys.stderr,
@@ -63,8 +66,29 @@ def resolve(version: str, tag: str = "latest", os_name: str = "win64") -> str:
     raise SystemExit(1)
 
 
-def download(url: str, out: str) -> int:
+def download(url: str, out: str, attempts: int = 3) -> int:
+    """Download with retries: GitHub redirects release assets to object storage and that hop
+    occasionally resets the connection (WinError 10054), which must not fail a CI run."""
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+
+    last_error: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            _download_once(url, out)
+            return 0
+        except (OSError, http.client.HTTPException) as error:
+            last_error = error
+            if attempt == attempts:
+                break
+            wait = 2 ** attempt
+            print(f"download attempt {attempt}/{attempts} failed ({error}); retrying in {wait}s",
+                  file=sys.stderr)
+            time.sleep(wait)
+
+    raise SystemExit(f"download failed after {attempts} attempts: {last_error}")
+
+
+def _download_once(url: str, out: str) -> None:
     req = urllib.request.Request(url, headers=USER_AGENT)
     tmp = out + ".part"
     with urllib.request.urlopen(req, timeout=60) as response, open(tmp, "wb") as handle:
@@ -83,7 +107,6 @@ def download(url: str, out: str) -> int:
                 last = pct
     os.replace(tmp, out)
     print(f"DONE {out} {os.path.getsize(out)} bytes")
-    return 0
 
 
 def main(argv: list[str]) -> int:

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 
@@ -190,8 +190,16 @@ internal static class TestEnvironment
         string thirdParty = Path.Combine(RepositoryRoot, "third_party");
         if (Directory.Exists(thirdParty))
         {
+            // Windows packages keep the DLLs in bin/, Linux/macOS packages in lib/.
+            string[] subdirectories = OperatingSystem.IsWindows()
+                ? ["bin"]
+                : ["lib", "bin"];
+
             string[] candidates = Directory.GetDirectories(thirdParty, "ffmpeg-*")
-                .SelectMany(dir => new[] { Path.Combine(dir, "bin") }.Concat(Directory.GetDirectories(dir, "ffmpeg-*").Select(sub => Path.Combine(sub, "bin"))))
+                .SelectMany(dir => subdirectories.Select(sub => Path.Combine(dir, sub)))
+                .Concat(Directory.GetDirectories(thirdParty, "ffmpeg-*")
+                    .SelectMany(dir => Directory.GetDirectories(dir, "ffmpeg-*"))
+                    .SelectMany(dir => subdirectories.Select(sub => Path.Combine(dir, sub))))
                 .Where(Directory.Exists)
                 .ToArray();
 
@@ -209,7 +217,8 @@ internal static class TestEnvironment
 
     public static string DescribeLoadedLibraries()
     {
-        var files = Directory.GetFiles(NativeDirectory, "*.dll")
+        string pattern = OperatingSystem.IsWindows() ? "*.dll" : "*.so*";
+        var files = Directory.GetFiles(NativeDirectory, pattern)
             .Select(Path.GetFileName)
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase);
         return string.Join(", ", files);

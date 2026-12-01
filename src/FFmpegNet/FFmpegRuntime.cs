@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using FFmpegNet.Interop;
 using FFmpegNet.Interop.Native;
 
@@ -22,6 +23,13 @@ public sealed class FFmpegOptions
     /// Keep this on: it turns a silent memory corruption into a clear exception.
     /// </summary>
     public bool RunSelfTest { get; set; } = true;
+
+    /// <summary>
+    /// Install the managed log callback that feeds <see cref="FFmpegRuntime.LogReceived"/>.
+    /// Set to false to keep FFmpeg's default stderr logging. On AArch64 Linux the bridge is skipped
+    /// automatically (see <see cref="FFmpegRuntime.LogBridgeDisabledReason"/>).
+    /// </summary>
+    public bool EnableLogBridge { get; set; } = true;
 }
 
 /// <summary>Information about the loaded FFmpeg build.</summary>
@@ -161,7 +169,7 @@ public static class FFmpegRuntime
                 Libraries = libraries,
             };
 
-            InstallLogBridge(_options.LogLevel);
+            InstallLogBridge(_options.LogLevel, _options.EnableLogBridge);
             _ = NativeApi.avformat_network_init();
 
             if (_options.RunSelfTest)
@@ -190,16 +198,55 @@ public static class FFmpegRuntime
         }
     }
 
-    private static void InstallLogBridge(LogLevel level)
+    private static void InstallLogBridge(LogLevel level, bool requested)
     {
         NativeApi.av_log_set_level((int)level);
         // AV_LOG_SKIP_REPEATED keeps a broken decoder from flooding the log.
         NativeApi.av_log_set_flags(1);
 
+        if (!requested)
+        {
+            LogBridgeDisabledReason = "disabled by FFmpegOptions.EnableLogBridge";
+            return;
+        }
+
+        if (!VaListIsPointer)
+        {
+            // On AArch64 Linux `va_list` is a 32-byte struct passed by value, not a pointer. Passing an
+            // IntPtr would hand FFmpeg eight bogus bytes, so the bridge is skipped and FFmpeg keeps its
+            // default handler (which writes to stderr). See docs section 19.3.
+            LogBridgeDisabledReason =
+                "va_list is a struct (not a pointer) on this ABI; FFmpeg's default stderr logging is used instead";
+            return;
+        }
+
         var callback = new NativeApi.d_av_log_callback(OnNativeLog);
         NativeApi.CurrentLogCallback = callback;
         NativeApi.av_log_set_callback(callback);
+        LogBridgeEnabled = true;
+        LogBridgeDisabledReason = null;
     }
+
+    /// <summary>
+    /// True when <c>av_log_set_callback</c> could be installed. When false, FFmpeg logs go to stderr instead of
+    /// <see cref="LogReceived"/>; see <see cref="LogBridgeDisabledReason"/>.
+    /// </summary>
+    public static bool LogBridgeEnabled { get; private set; }
+
+    /// <summary>Why the managed log bridge is not installed, or null when it is active.</summary>
+    public static string? LogBridgeDisabledReason { get; private set; }
+
+    /// <summary>
+    /// True when a <c>va_list</c> can be forwarded as a pointer.
+    /// </summary>
+    /// <remarks>
+    /// Windows (x64 and arm64) defines <c>va_list</c> as <c>char*</c>; x86-64 System V defines it as an array
+    /// which decays to a pointer. AArch64 Linux defines it as a struct passed by value, which cannot be
+    /// represented as a pointer at the call boundary.
+    /// </remarks>
+    private static bool VaListIsPointer =>
+        OperatingSystem.IsWindows() ||
+        !(OperatingSystem.IsLinux() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64);
 
     private static unsafe void OnNativeLog(nint avcl, int level, nint fmt, nint vl)
     {

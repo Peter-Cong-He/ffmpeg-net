@@ -31,6 +31,10 @@ python tools/gen_abi.py
 4. **任何直接读写 `AVFrame`/`AVPacket`/`AVCodecContext` 字段的代码都要走 `AbiAccess`**，
    不要写死偏移，也不要 `Marshal.PtrToStructure`。
 5. **原生对象一律用 `SafeHandle`**，并且保持"每对象一把锁"的既有约定。
+6. **不要新增只在 Windows 存在的 P/Invoke**。确实需要时（像 `SetDllDirectoryW`）必须用
+   `OperatingSystem.IsWindows()` 包起来，否则 Linux/macOS 上会在第一次调用时抛 `DllNotFoundException`。
+7. **库文件名的假设只能出现在 `NativeLibraries` 里**。新增代码不要判断 `.dll` / `.so`，用
+   `OperatingSystem.IsWindows()` 或让加载器给出路径。
 
 ## 提交前自检
 
