@@ -1,0 +1,30 @@
+# Normalize line endings on commit, keep the working tree native.
+* text=auto
+
+*.cs      text diff=csharp
+*.csproj  text
+*.props   text
+*.targets text
+*.sln     text eol=crlf
+*.ps1     text eol=crlf
+*.py      text eol=lf
+*.json    text eol=lf
+*.md      text eol=lf
+*.yml     text eol=lf
+
+# Binary assets must never be normalized or diffed as text.
+*.png     binary
+*.jpg     binary
+*.jpeg    binary
+*.mp4     binary
+*.wav     binary
+*.dll     binary
+*.lib     binary
+*.pdb     binary
+*.zip     binary
+
+# Keep the repository's language stats honest: the vendored FFmpeg C sources are never committed,
+# and these are generated tables rather than hand-written code.
+src/FFmpegNet.Interop/Abi.g.cs      linguist-generated=true
+src/FFmpegNet.Interop/Enums.g.cs    linguist-generated=true
+tools/abi/*.json                    linguist-generated=true

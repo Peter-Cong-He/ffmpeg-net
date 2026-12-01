@@ -1,0 +1,45 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FFmpegNet.Interop", "src\FFmpegNet.Interop\FFmpegNet.Interop.csproj", "{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0001}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FFmpegNet", "src\FFmpegNet\FFmpegNet.csproj", "{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0002}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FFmpegNet.Tests", "tests\FFmpegNet.Tests\FFmpegNet.Tests.csproj", "{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0003}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FFmpegNet.Demo", "samples\FFmpegNet.Demo\FFmpegNet.Demo.csproj", "{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0004}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FFmpegNet.DirectoryToH264", "samples\FFmpegNet.DirectoryToH264\FFmpegNet.DirectoryToH264.csproj", "{8254ED29-2E6F-428D-BDB8-A94FC4E6F52B}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0001}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0001}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0002}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0002}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0003}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0003}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0003}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0004}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0004}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0004}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2E1F0C11-0B4A-4E63-9C0E-6A1E2B1A0004}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8254ED29-2E6F-428D-BDB8-A94FC4E6F52B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8254ED29-2E6F-428D-BDB8-A94FC4E6F52B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8254ED29-2E6F-428D-BDB8-A94FC4E6F52B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8254ED29-2E6F-428D-BDB8-A94FC4E6F52B}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

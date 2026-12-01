@@ -1,0 +1,260 @@
+{
+  "version": "9.0",
+  "libs": {
+    "avutil": 61,
+    "avcodec": 63,
+    "avformat": 63,
+    "avfilter": 12
+  },
+  "structs": {
+    "AVRational": {
+      "size": 8,
+      "align": 4,
+      "fields": {
+        "num": 0,
+        "den": 4
+      }
+    },
+    "AVChannelLayout": {
+      "size": 24,
+      "align": 8,
+      "fields": {
+        "order": 0,
+        "nb_channels": 4,
+        "u.mask": 8,
+        "u.map": 8,
+        "opaque": 16
+      }
+    },
+    "AVDictionaryEntry": {
+      "size": 16,
+      "align": 8,
+      "fields": {
+        "key": 0,
+        "value": 8
+      }
+    },
+    "AVIOInterruptCB": {
+      "size": 16,
+      "align": 8,
+      "fields": {
+        "callback": 0,
+        "opaque": 8
+      }
+    },
+    "AVCodecContext": {
+      "size": 864,
+      "align": 8,
+      "fields": {
+        "codec_type": 12,
+        "codec_id": 24,
+        "codec_tag": 28,
+        "bit_rate": 56,
+        "flags": 64,
+        "flags2": 68,
+        "extradata": 72,
+        "extradata_size": 80,
+        "time_base": 84,
+        "gop_size": 332,
+        "max_b_frames": 200,
+        "pix_fmt": 136,
+        "sample_fmt": 348,
+        "sample_rate": 344,
+        "pkt_timebase": 92,
+        "ch_layout": 352,
+        "frame_size": 376,
+        "width": 112,
+        "height": 116,
+        "profile": 688,
+        "level": 692,
+        "rc_max_rate": 464,
+        "rc_buffer_size": 448,
+        "rc_min_rate": 472,
+        "thread_count": 656,
+        "thread_type": 660,
+        "framerate": 100,
+        "color_range": 156,
+        "color_primaries": 144,
+        "color_trc": 148,
+        "colorspace": 152,
+        "qmin": 436,
+        "qmax": 440
+      }
+    },
+    "AVFrame": {
+      "size": 424,
+      "align": 8,
+      "fields": {
+        "data": 0,
+        "linesize": 64,
+        "extended_data": 96,
+        "width": 104,
+        "height": 108,
+        "nb_samples": 112,
+        "format": 116,
+        "pict_type": 120,
+        "sample_aspect_ratio": 124,
+        "pts": 136,
+        "pkt_dts": 144,
+        "time_base": 152,
+        "sample_rate": 180,
+        "quality": 160,
+        "ch_layout": 384,
+        "flags": 276,
+        "color_range": 280,
+        "color_primaries": 284,
+        "color_trc": 288,
+        "colorspace": 292,
+        "chroma_location": 296,
+        "best_effort_timestamp": 304,
+        "metadata": 312,
+        "decode_error_flags": 320,
+        "duration": 408
+      }
+    },
+    "AVPacket": {
+      "size": 104,
+      "align": 8,
+      "fields": {
+        "buf": 0,
+        "pts": 8,
+        "dts": 16,
+        "data": 24,
+        "size": 32,
+        "stream_index": 36,
+        "flags": 40,
+        "side_data": 48,
+        "side_data_elems": 56,
+        "duration": 64,
+        "pos": 72,
+        "time_base": 96
+      }
+    },
+    "AVCodecParameters": {
+      "size": 184,
+      "align": 8,
+      "fields": {
+        "codec_type": 0,
+        "codec_id": 4,
+        "codec_tag": 8,
+        "extradata": 16,
+        "extradata_size": 24,
+        "format": 44,
+        "width": 72,
+        "height": 76,
+        "sample_aspect_ratio": 80,
+        "framerate": 88,
+        "field_order": 96,
+        "color_range": 100,
+        "color_primaries": 104,
+        "color_trc": 108,
+        "color_space": 112,
+        "chroma_location": 116,
+        "ch_layout": 128,
+        "sample_rate": 152,
+        "block_align": 156,
+        "bits_per_coded_sample": 56,
+        "bits_per_raw_sample": 60,
+        "bit_rate": 48,
+        "profile": 64,
+        "level": 68,
+        "video_delay": 120,
+        "initial_padding": 164,
+        "trailing_padding": 168,
+        "seek_preroll": 172
+      }
+    },
+    "AVCodec": {
+      "size": 56,
+      "align": 8,
+      "fields": {
+        "name": 0,
+        "long_name": 8,
+        "type": 16,
+        "id": 20
+      }
+    },
+    "AVFormatContext": {
+      "size": 480,
+      "align": 8,
+      "fields": {
+        "iformat": 8,
+        "oformat": 16,
+        "priv_data": 24,
+        "pb": 32,
+        "ctx_flags": 40,
+        "nb_streams": 44,
+        "streams": 48,
+        "metadata": 192,
+        "start_time": 96,
+        "duration": 104,
+        "bit_rate": 112,
+        "flags": 128,
+        "interrupt_callback": 216
+      }
+    },
+    "AVStream": {
+      "size": 216,
+      "align": 8,
+      "fields": {
+        "index": 8,
+        "id": 12,
+        "codecpar": 16,
+        "priv_data": 24,
+        "time_base": 32,
+        "start_time": 40,
+        "duration": 48,
+        "nb_frames": 56,
+        "disposition": 64,
+        "discard": 68,
+        "sample_aspect_ratio": 72,
+        "metadata": 80,
+        "avg_frame_rate": 88,
+        "r_frame_rate": 204,
+        "event_flags": 200
+      }
+    },
+    "AVInputFormat": {
+      "size": 56,
+      "align": 8,
+      "fields": {
+        "name": 0,
+        "long_name": 8,
+        "flags": 16,
+        "extensions": 24
+      }
+    },
+    "AVOutputFormat": {
+      "size": 64,
+      "align": 8,
+      "fields": {
+        "name": 0,
+        "long_name": 8,
+        "flags": 44,
+        "extensions": 24,
+        "audio_codec": 32,
+        "video_codec": 36,
+        "subtitle_codec": 40
+      }
+    },
+    "AVFilter": {
+      "size": 48,
+      "align": 8,
+      "fields": {
+        "name": 0,
+        "description": 8,
+        "flags": 40
+      }
+    },
+    "AVFilterInOut": {
+      "size": 32,
+      "align": 8,
+      "fields": {
+        "name": 0,
+        "filter_ctx": 8,
+        "pad_idx": 16,
+        "next": 24
+      }
+    }
+  }
+}
