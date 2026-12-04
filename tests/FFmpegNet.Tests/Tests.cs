@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -12,6 +12,7 @@ internal static class Tests
 {
     public static void Register()
     {
+        SdpTests.Register();
         TestHarness.Add("runtime/initializes and reports build", RuntimeInitializes);
         TestHarness.Add("runtime/error tags match av_strerror", ErrorTagsMatchNative);
         TestHarness.Add("runtime/log bridge matches the platform va_list ABI", LogBridgeCapability);

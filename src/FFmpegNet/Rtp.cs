@@ -98,6 +98,24 @@ public sealed class RtpOptions
     /// <summary>Output frame rate (null keeps the source rate).</summary>
     public int? FrameRate { get; set; }
 
+    /// <summary>Encoder profile (e.g. <c>baseline</c>); used when the receiver's SDP pins a profile.</summary>
+    public string? VideoProfile { get; set; }
+
+    /// <summary>Encoder level id (e.g. 31 for H.264 level 3.1); 0 leaves the encoder default.</summary>
+    public int VideoLevel { get; set; }
+
+    /// <summary>Pixel format handed to the encoder; null lets the encoder choose.</summary>
+    public AVPixelFormat? VideoPixelFormat { get; set; }
+
+    /// <summary>Force the audio sample rate (RTP PCMU/PCMA need 8000, Opus needs 48000).</summary>
+    public int? AudioSampleRate { get; set; }
+
+    /// <summary>Force the audio channel count (PCMU/PCMA are mono, Opus usually stereo).</summary>
+    public int? AudioChannels { get; set; }
+
+    /// <summary>Sample format handed to the audio encoder; null uses the transcoder default (FLTP).</summary>
+    public AVSampleFormat? AudioSampleFormat { get; set; }
+
     /// <summary>Video bit rate in bit/s.</summary>
     public long? VideoBitRate { get; set; }
 
@@ -323,6 +341,12 @@ public static class RtpPublisher
                 Preset = options.Preset,
                 Tune = options.Tune,
                 ThreadCount = options.ThreadCount,
+                VideoProfile = options.VideoProfile,
+                VideoLevel = options.VideoLevel == 0 ? null : options.VideoLevel,
+                VideoPixelFormat = options.VideoPixelFormat,
+                AudioSampleRate = options.AudioSampleRate,
+                AudioChannels = options.AudioChannels,
+                AudioSampleFormat = options.AudioSampleFormat,
                 CancellationToken = token,
             };
 

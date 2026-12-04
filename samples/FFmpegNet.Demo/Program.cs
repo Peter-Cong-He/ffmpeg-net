@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using FFmpegNet;
 using FFmpegNet.Interop;
 
@@ -62,6 +62,7 @@ internal static class Program
                 "transcode" => Transcode(Require(args, 1), Require(args, 2), args),
                 "h264" => H264(Require(args, 1), Require(args, 2), args),
                 "rtp" => Rtp(Require(args, 1), Require(args, 2), int.Parse(Require(args, 3), System.Globalization.CultureInfo.InvariantCulture), args),
+                "pushsdp" => PushToSdp(Require(args, 1), Require(args, 2), args),
                 "batch" => Batch(Require(args, 1), Require(args, 2), args.Length > 3 ? int.Parse(args[3], System.Globalization.CultureInfo.InvariantCulture) : 0),
                 _ => Unknown(args[0]),
             };
@@ -88,6 +89,7 @@ internal static class Program
         Console.WriteLine("  transcode <in> <out> [w] [h] [crf]       full decode -> scale -> encode -> mux");
         Console.WriteLine("  h264     <in.mp4> <out.264> [w] [h]      stream -> raw H.264 Annex B (MemoryStream)");
         Console.WriteLine("  rtp      <in> <host> <port> [aPort] [sdp] push as paced RTP and write SDP");
+        Console.WriteLine("  pushsdp  <in> <sdpFile> [video|audio]  push to the destination a peer SDP describes");
         Console.WriteLine("  batch    <inputDir> <outputDir> [par]    transcode every file in a folder");
     }
 
@@ -359,6 +361,45 @@ internal static class Program
         }
 
         Console.WriteLine($"wrote     : {output}");
+        return 0;
+    }
+
+    private static int PushToSdp(string input, string sdpPath, string[] args)
+    {
+        SdpMediaKind kind = args.Length > 3 && args[3].Equals("audio", StringComparison.OrdinalIgnoreCase)
+            ? SdpMediaKind.Audio
+            : args.Length > 3 && args[3].Equals("video", StringComparison.OrdinalIgnoreCase)
+                ? SdpMediaKind.Video
+                : SdpMediaKind.Both;
+
+        string sdp = File.ReadAllText(sdpPath);
+        var publishOptions = new SdpPublishOptions
+        {
+            Media = kind,
+            Crf = 28,
+            Preset = "veryfast",
+            Tune = "zerolatency",
+        };
+
+        SdpPlan plan = SdpRtpPublisher.Inspect(sdp, publishOptions);
+        Console.WriteLine($"input  : {input}");
+        Console.WriteLine($"sdp    : {sdpPath}");
+        Console.WriteLine($"target : {plan.Host}");
+        Console.WriteLine($"video  : {(plan.Video is null ? "-" : $"pt={plan.Video.PayloadType} {plan.Video.EncodingName}/{plan.Video.RtpMap?.ClockRate} port={plan.Video.Port} -> {plan.RtpOptions.VideoCodec}")}");
+        Console.WriteLine($"audio  : {(plan.Audio is null ? "-" : $"pt={plan.Audio.PayloadType} {plan.Audio.EncodingName}/{plan.Audio.RtpMap?.ClockRate} ch={plan.Audio.RtpMap?.Channels} port={plan.Audio.Port} -> {plan.RtpOptions.AudioCodec}")}");
+        foreach (string warning in plan.Warnings)
+        {
+            Console.WriteLine("  warning: " + warning);
+        }
+
+        var progress = new Progress<double>(value => Console.Write($"\r  progress {value * 100,5:F1}%   "));
+        var watch = Stopwatch.StartNew();
+        SdpPublishResult result = SdpRtpPublisher.Publish(input, sdp, publishOptions, progress);
+        watch.Stop();
+
+        Console.WriteLine();
+        Console.WriteLine(result);
+        Console.WriteLine($"elapsed: {watch.Elapsed.TotalSeconds:F2}s");
         return 0;
     }
 

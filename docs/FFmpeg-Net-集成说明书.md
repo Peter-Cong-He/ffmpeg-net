@@ -27,6 +27,7 @@
 18. [在 Visual Studio 中打开工程（排错）](#18-在-visual-studio-中打开工程排错)
 19. [RTP 推流](#19-rtp-推流)
 20. [Linux / ARM64 移植与部署](#20-linux--arm64-移植与部署)
+21. [按对端 SDP 推送 RTP](#21-按对端-sdp-推送-rtp)
 
 ---
 
@@ -1353,3 +1354,120 @@ ExecStart=/opt/ffmpegnet/FFmpegNet.Demo
 | 首次打日志就崩溃（旧版本） | `va_list` 被当成指针 | 本版本已自动关闭日志桥接；确认 `LogBridgeEnabled` |
 | `LogReceived` 收不到任何消息 | 日志桥接在该平台被禁用 | 读 stderr，或接受默认处理器输出 |
 | 段错误但无堆栈 | 偏移不匹配 / 混用了两个 FFmpeg 版本 | 开 `RunSelfTest`，确认 `FFmpegRuntime.Build` 与 `abi-*.json` 一致 |
+
+---
+
+## 21. 按对端 SDP 推送 RTP
+
+### 21.1 场景与数据流
+
+信令（SIP / WebRTC 的 offer-answer / RTSP DESCRIBE / 私有协商）拿到对端的 SDP 后，本端要按它要求的
+**地址、端口、payload type、编码**发送媒体。整条链路是"先转换、再推送"：
+
+```
+输入（文件 / RTSP / 内存流）
+   → Demuxer → Decoder → Scaler / Resampler        ← 转成对端要的分辨率、采样率、声道
+   → Encoder（按 SDP 的编码选 libx264 / libopus / pcm_mulaw …）
+   → RTP muxer（payload_type 强制为对端 SDP 里的 PT，按 PTS 节流）
+   → UDP
+```
+
+对应 API：
+
+```csharp
+using FFmpegNet;
+
+// 1) 只看不改：解析 SDP，确认要发什么（不产生任何网络流量）
+SdpPlan plan = SdpRtpPublisher.Inspect(peerSdp);
+Console.WriteLine($"{plan.Host}: video={plan.Video?.PayloadType} audio={plan.Audio?.PayloadType}");
+foreach (string w in plan.Warnings) Console.WriteLine("  warning: " + w);
+
+// 2) 真正推送
+SdpPublishResult result = SdpRtpPublisher.Publish(
+    @"input.mp4",
+    peerSdp,
+    new SdpPublishOptions
+    {
+        Media = SdpMediaKind.Both,   // 或 Video / Audio
+        Crf = 28,
+        Preset = "veryfast",
+        Tune = "zerolatency",        // 直播必加，避免 B 帧堆积
+        SendTimeout = TimeSpan.FromSeconds(10),
+    },
+    progress: new Progress<double>(p => Console.Write($"\r{p:P0}")));
+
+Console.WriteLine(result);   // "video pt=102 H264, audio pt=111 opus, 60 frames, 95 audio packets"
+```
+
+命令行等价物（示例程序的 `pushsdp` 子命令）：
+
+```powershell
+dotnet samples\FFmpegNet.Demo\bin\Debug\net10.0\FFmpegNet.Demo.dll pushsdp input.mp4 peer.sdp video
+```
+
+### 21.2 SDP 的每一项如何影响编码/发送
+
+| SDP 内容 | 作用 | 说明 |
+|----------|------|------|
+| `c=IN IP4 <addr>` | 目标地址 | 为 `0.0.0.0`/`::` 时必须用 `RemoteHost` 覆盖（SDP 里这样写表示"回发给我"） |
+| `m=video <port>` / `m=audio <port>` | 目标端口 | `port=0` 表示对端拒绝该媒体，自动跳过 |
+| `m=` 里的 payload 列表 | 候选 PT | 按顺序选**第一个本端能产出的编码** |
+| `a=rtpmap:<pt> H264/90000` | 编码 + RTP 时钟 | 决定用哪个编码器、时间戳单位 |
+| `a=fmtp:<pt> profile-level-id=42e01f` | H.264 profile/level | `0x42`→baseline，`0x4D`→main，`0x64`→high；`0x1f`→level 3.1 |
+| `a=fmtp:<pt> packetization-mode=0` | 打包模式 | 只告警：FFmpeg 固定发 mode 1（FU-A） |
+| `a=fmtp:<pt> sprop-parameter-sets=…` | 对端的 SPS/PPS | 只告警：本端发自己编码器的参数集（生成的 SDP 里也会声明） |
+| `a=rtpmap:<pt> opus/48000/2` | 音频参数 | 强制 48 kHz、立体声，输入用 `S16` |
+| `PCMU` / `PCMA` | G.711 | 强制 8 kHz 单声道、`S16` 输入、64 kbit/s |
+| `a=recvonly` / `a=sendonly` / `a=inactive` | 方向 | `sendonly`（对端只发）与 `inactive` 不会被推送 |
+
+支持的编码（`SdpCodecMap.SupportedEncodings`，需你的 FFmpeg 构建含对应编码器）：
+
+| SDP 编码名 | 使用的编码器 | 备注 |
+|-----------|-------------|------|
+| H264 | `libx264` | 按 profile-level-id 设 profile/level |
+| H265 / HEVC | `libx265` | |
+| VP8 / VP9 | `libvpx` / `libvpx-vp9` | |
+| AV1 | `libsvtav1` | 需要构建内含 SVT-AV1 |
+| opus | `libopus` | 48 kHz |
+| PCMU / PCMA | `pcm_mulaw` / `pcm_alaw` | 8 kHz mono |
+| G722 | `g722` | 编码器 16 kHz，RTP 时钟仍为 8000（FFmpeg 内部处理） |
+| AAC / MPEG4-GENERIC | `aac` | |
+
+### 21.3 不在 SDP 里、要你本地决定的
+
+SDP 只描述"怎么打包"，不描述"怎么编码"。以下仍是本地参数（`SdpPublishOptions`）：
+分辨率、帧率、码率/CRF、preset、线程数、发送超时、是否节流。
+
+```csharp
+new SdpPublishOptions
+{
+    Width = 1280, Height = 720,     // 不填就用源尺寸
+    FrameRate = 25,
+    VideoBitRate = 2_500_000,       // 与 Crf 二选一
+    PayloadSize = 1200,             // 分片大小，留出 IP/UDP/RTP 头
+    Pace = true,                    // 按 PTS 节流（等价 ffmpeg -re）
+}
+```
+
+### 21.4 限制与注意
+
+1. **音视频必须走不同端口**：实现里每路媒体一个 RTP muxer，端口取自各自的 `m=` 行。若对端把音视频写在
+   同一个端口（同一个 `m=` 里的多 PT 不算，指两个 `m=` 同端口），当前不支持。
+2. **只支持 RTP/AVP（明文 UDP）**：不支持 `RTP/SAVP`（SRTP 加密）、`UDP/TLS/RTP/SAVPF`（WebRTC 的 DTLS-SRTP）。
+   对端是浏览器/WebRTC 场景，需要额外的 DTLS-SRTP 栈，本库不提供。
+3. **packetization-mode=0 不支持**：FFmpeg 的 RTP muxer 只做 FU-A 分片；对端若不接受会丢大帧。
+4. **sprop-parameter-sets 不保证一致**：本端发送自己的 SPS/PPS（在关键帧带内 + 生成的 SDP 里），
+   接收端必须能接受带内参数集。对端若强制要求它给的 sprop，需要二次编码对齐（本库未做）。
+5. **B 帧会抬高端到端延迟**：`Tune = "zerolatency"` 且 `MaxBFrames = 0` 更稳。
+6. **一次推送一个方向**：`a=sendonly`/`a=inactive` 的对端段不会被推送。
+
+### 21.5 排错
+
+| 现象 | 原因与处理 |
+|------|-----------|
+| `SDP advertises '0.0.0.0'` | 传 `RemoteHost`，填你实际收到该 SDP 的对端地址 |
+| `no sendable audio/video section` | 对端给的编码本端不支持（错误信息会列出支持列表）；或该段 `port=0`/`sendonly` |
+| `FFmpegUnsupportedVersionException` | FFmpeg 版本不在 ABI 表内，见第 14 章 |
+| 对端收不到包 | 地址是内网/`127.0.0.1`、防火墙挡 UDP、NAT 未打通；先用 `ffplay -protocol_whitelist file,udp,rtp x.sdp` 本机验证 |
+| 有包但花屏 | profile/level 与对端不符、缺 SPS/PPS、MTU 分片丢包（调小 `PayloadSize`） |
+| 音画不同步 | 两路端口各自节流，网络抖动会累积；对端若支持 RTCP，需要额外实现 NTP 对齐（本库未做） |

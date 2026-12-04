@@ -83,6 +83,21 @@ public sealed class TranscodeOptions
     /// <summary>Force an output frame rate; frames are dropped/duplicated by the <c>fps</c> filter.</summary>
     public int? FrameRate { get; set; }
 
+    /// <summary>
+    /// Force the output audio sample rate. Default keeps the source rate.
+    /// </summary>
+    /// <remarks>
+    /// Needed when the destination dictates it: RTP <c>PCMU</c>/<c>PCMA</c> are 8 kHz mono and Opus is 48 kHz,
+    /// regardless of what the input file uses.
+    /// </remarks>
+    public int? AudioSampleRate { get; set; }
+
+    /// <summary>Force the output channel count. Default keeps the source layout.</summary>
+    public int? AudioChannels { get; set; }
+
+    /// <summary>Sample format handed to the audio encoder; default <see cref="AVSampleFormat.FLTP"/>.</summary>
+    public AVSampleFormat? AudioSampleFormat { get; set; }
+
     /// <summary>Extra libavfilter description inserted before scaling, e.g. <c>hflip,eq=brightness=0.05</c>.</summary>
     public string? Filter { get; set; }
 
@@ -512,17 +527,19 @@ internal sealed class AudioPipeline : IDisposable
         _stream = stream;
         _decoder = Decoder.Create(stream, new DecoderOptions { ThreadCount = options.ThreadCount });
 
-        int sampleRate = stream.SampleRate > 0 ? stream.SampleRate : 48_000;
-        AVChannelLayout layout = stream.ChannelLayout.nb_channels > 0
-            ? stream.ChannelLayout
-            : AVChannelLayout.Default(2);
+        int sampleRate = options.AudioSampleRate ?? (stream.SampleRate > 0 ? stream.SampleRate : 48_000);
+        AVChannelLayout layout = options.AudioChannels is int forcedChannels && forcedChannels > 0
+            ? AVChannelLayout.Default(forcedChannels)
+            : stream.ChannelLayout.nb_channels > 0
+                ? stream.ChannelLayout
+                : AVChannelLayout.Default(2);
 
         _encoder = AudioEncoder.Create(new AudioEncoderOptions
         {
             CodecName = options.AudioCodec ?? "aac",
             SampleRate = sampleRate,
             ChannelLayout = layout,
-            SampleFormat = AVSampleFormat.FLTP,
+            SampleFormat = options.AudioSampleFormat ?? AVSampleFormat.FLTP,
             BitRate = options.AudioBitRate ?? 128_000,
         });
 

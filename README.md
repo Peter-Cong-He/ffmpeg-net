@@ -18,6 +18,7 @@
 - **自定义 IO**：`Demuxer.Open(Stream)` / `Muxer.Create(Stream, format)` 直接读内存流、写 `MemoryStream`，不落临时文件。
 - **设备 H.264 现成封装**：`H264StreamTranscoder.ToMemoryStream(mp4)` 输出 360×640 / 25fps / baseline 3.0 / Annex B 裸流。
 - **RTP 推流**：`RtpPublisher.Publish(...)` 按 PTS 实时节奏推送，自动生成 SDP，支持音视频双端口或 PS over RTP，写失败自动重连。
+- **按对端 SDP 推流**：`SdpRtpPublisher.Publish(input, peerSdp)` 解析对端 SDP 的地址/端口/PT/编码（含 H.264 `profile-level-id`、Opus/PCMU 采样率），先转码成它要求的格式再按该 PT 推送；`Inspect(sdp)` 可先干跑确认。
 
 ## 快速开始
 
